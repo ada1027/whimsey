@@ -1,5 +1,5 @@
 import {
-  Bot, Check, Crown, DoorOpen, Hourglass, Loader2, Lock, LogIn, Plus, RefreshCw, Search, Send, Swords, UserCheck, UserPlus, Users, Vote, X,
+  Check, Crown, DoorOpen, Hourglass, Loader2, Lock, LogIn, Plus, Search, Send, Swords, UserCheck, UserPlus, Users, Vote, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Character from '../components/Character.jsx'
@@ -61,7 +61,7 @@ export default function Social({ onNavigate, params = {} }) {
 
 function PartyCard({ onNavigate, onInvite }) {
   const online = useOnline()
-  const { party, me, isLeader, inParty, partyLeader, myMember, hasBots, searching } = online
+  const { party, me, isLeader, inParty, partyLeader, myMember, searching } = online
   const { look, profile, activeQuest } = useUser()
   const toast = useToast()
   // One quest at a time: an active solo quest blocks queueing / readying up.
@@ -98,15 +98,6 @@ function PartyCard({ onNavigate, onInvite }) {
           </button>
         )}
       </div>
-
-      {isLeader && status === 'lobby' && (
-        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border-[3px] border-outline bg-[#05020f]/35 px-3 py-2">
-          <span className="flex items-center gap-2 font-display text-sm uppercase tracking-wide">
-            <Bot size={18} strokeWidth={2.75} /> Simulate bot teammates
-          </span>
-          <Switch checked={hasBots} onChange={() => online.setBots(!hasBots)} label="Simulate bot teammates" />
-        </label>
-      )}
 
       <div className="mt-4 grid grid-cols-4 gap-2">
         {members.map((m) => (
@@ -152,8 +143,8 @@ function PartyCard({ onNavigate, onInvite }) {
         ) : isLeader ? (
           members.length < 2 ? (
             <>
-              <button onClick={online.findGroupSolo} className="btn btn-gold h-14 w-full text-xl"><Users size={22} strokeWidth={3} /> Join group queue</button>
-              <p className="mt-2 text-center text-xs font-bold text-white/80">Solo? We&apos;ll match you with simulated teammates — or invite friends first.</p>
+              <button disabled className="btn btn-ghost h-14 w-full text-lg"><Users size={22} strokeWidth={3} /> Invite friends to start</button>
+              <p className="mt-2 text-center text-xs font-bold text-white/80">Invite at least one friend to your party before queueing a group quest.</p>
             </>
           ) : (
             <>
@@ -177,15 +168,6 @@ function PartyCard({ onNavigate, onInvite }) {
         )}
       </div>
     </section>
-  )
-}
-
-function Switch({ checked, onChange, label }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onChange}
-      className={`relative h-7 w-12 shrink-0 rounded-full border-[3px] border-outline transition ${checked ? 'bg-neon' : 'bg-surface-3'}`}>
-      <span className={`absolute top-0.5 size-[18px] rounded-full border-2 border-outline bg-white transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
-    </button>
   )
 }
 
@@ -218,7 +200,6 @@ function PartySlot({ member, isMe, leader, status, onKick }) {
           </a>
         )}
       </div>
-      {member.profile.is_bot && <span className="pill absolute left-0 top-0 bg-blue px-1 py-0 text-[9px] text-on-accent">Bot</span>}
       {onKick && (
         <button onClick={onKick} className="btn btn-pink absolute -right-1.5 -top-1.5 size-6 rounded-lg border-2 p-0" aria-label={`Remove ${name} from party`} title="Remove from party">
           <X size={12} strokeWidth={4} />
@@ -378,7 +359,7 @@ function FriendAction({ profile }) {
     <button className="btn btn-blue h-10 shrink-0 px-3 text-sm"
       onClick={async () => {
         await invite(profile.id)
-        toast(profile.is_bot ? `${profile.username} joined your party!` : `Party invite sent to ${profile.username}`, { tone: 'neon', icon: Send })
+        toast(`Party invite sent to ${profile.username}`, { tone: 'neon', icon: Send })
       }}>
       <Plus size={16} strokeWidth={3.5} /> Invite
     </button>
@@ -390,22 +371,29 @@ function InviteModal({ onClose }) {
   return (
     <Modal onClose={onClose} title="Invite to party" eyebrow="Party lobby">
       {friends.length === 0
-        ? <p className="text-sm font-bold text-muted">Add friends first — or flip on &quot;Simulate bot teammates&quot;.</p>
+        ? <p className="text-sm font-bold text-muted">Add friends first from the Social tab!</p>
         : <ul className="space-y-2.5">{friends.map((f) => <PersonRow key={f.id} profile={f.profile}><FriendAction profile={f.profile} /></PersonRow>)}</ul>}
       <button onClick={onClose} className="btn btn-gold mt-4 h-12 w-full text-lg">Done</button>
     </Modal>
   )
 }
 
-/** Search the shared adventurer directory (profiles table) and send friend requests. */
+/** Search the shared adventurer directory and show friend recommendations. */
 function AddFriendModal({ onClose }) {
-  const { searchUsers, sendFriendRequest, acceptFriend, incoming, relation, seedSampleUsers } = useOnline()
+  const { searchUsers, listRecentUsers, sendFriendRequest, acceptFriend, incoming, relation, me } = useOnline()
   const toast = useToast()
   const [q, setQ] = useState('')
   const [results, setResults] = useState(null)
+  const [suggested, setSuggested] = useState(null)
   const [nonce, setNonce] = useState(0)
 
+  // Load all registered users as recommendations
   useEffect(() => {
+    listRecentUsers().then((users) => setSuggested(users.filter((u) => u.id !== me))).catch(() => setSuggested([]))
+  }, [listRecentUsers, me, nonce])
+
+  useEffect(() => {
+    if (!q.trim()) { setResults(null); return }
     let alive = true
     const t = setTimeout(() => searchUsers(q).then((r) => alive && setResults(r)).catch(() => alive && setResults([])), 220)
     return () => { alive = false; clearTimeout(t) }
@@ -413,9 +401,11 @@ function AddFriendModal({ onClose }) {
 
   const add = async (p) => {
     await sendFriendRequest(p)
-    toast(p.is_bot ? `${p.username} accepted — you're friends!` : `Friend request sent to ${p.username}`, { tone: 'pink', icon: Send })
+    toast(`Friend request sent to ${p.username}`, { tone: 'pink', icon: Send })
     setNonce((n) => n + 1)
   }
+
+  const list = q.trim() ? results : suggested
 
   return (
     <Modal onClose={onClose} title="Find adventurers" eyebrow="Add friend">
@@ -425,14 +415,18 @@ function AddFriendModal({ onClose }) {
           className="w-full rounded-xl border-[3px] border-outline bg-surface-2 py-3 pl-10 pr-3 font-bold focus:bg-surface focus:outline-none focus:ring-4 focus:ring-blue/40" />
       </label>
 
-      <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto [scrollbar-width:thin]">
-        {results === null && <li className="py-4 text-center text-muted"><Loader2 className="mx-auto animate-spin" /></li>}
-        {results?.length === 0 && <li className="py-3 text-center text-sm font-bold text-muted">No adventurers found{q ? ` for "${q}"` : ''}.</li>}
-        {results?.map((p) => {
+      {!q.trim() && suggested?.length > 0 && (
+        <p className="mb-1 mt-3 font-display text-sm uppercase tracking-widest text-muted">People here today</p>
+      )}
+
+      <ul className="mt-2 max-h-80 space-y-2 overflow-y-auto [scrollbar-width:thin]">
+        {list === null && <li className="py-4 text-center text-muted"><Loader2 className="mx-auto animate-spin" /></li>}
+        {list?.length === 0 && <li className="py-3 text-center text-sm font-bold text-muted">{q ? `No adventurers found for "${q}".` : 'No other adventurers yet \u2014 invite your classmates to join!'}</li>}
+        {list?.map((p) => {
           const rel = relation(p.id)
           const req = incoming.find((f) => f.profile.id === p.id)
           return (
-            <PersonRow key={p.id} profile={p}>
+            <PersonRow key={p.id} profile={p} note={!q.trim() && !rel ? 'Is this your classmate?' : undefined}>
               {rel === 'friend' ? <Pill tone="neon" icon={Check}>Friends</Pill>
                 : rel === 'outgoing' ? <Pill tone="dark" icon={Hourglass}>Pending</Pill>
                   : rel === 'incoming' ? <button onClick={async () => { await acceptFriend(req.id); setNonce((n) => n + 1) }} className="btn btn-neon h-10 px-3 text-sm"><Check size={16} strokeWidth={3.5} /> Accept</button>
@@ -441,12 +435,6 @@ function AddFriendModal({ onClose }) {
           )
         })}
       </ul>
-
-      <button onClick={async () => { const n = await seedSampleUsers(); toast(n ? `Added ${n} sample users` : 'Sample users already exist', { tone: 'blue', icon: RefreshCw }); setNonce((x) => x + 1) }}
-        className="btn btn-ghost mt-4 h-11 w-full text-sm">
-        <Users size={16} strokeWidth={3} /> Seed 8 sample users
-      </button>
-      <p className="mt-2 text-center text-xs font-bold text-muted">Sample users accept instantly. Real teammates see your request in their Social tab.</p>
     </Modal>
   )
 }

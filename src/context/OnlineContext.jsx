@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { MAX_PARTY_SIZE, resolveLook } from '../data/seed.js'
+import { resolveLook } from '../data/seed.js'
 import * as api from '../lib/api.js'
 import { db } from '../lib/db.js'
 import { useSession } from './SessionContext.jsx'
@@ -19,7 +19,6 @@ export const partyQuestId = (party) => `party-${party.id}-${party.current_quest?
 /** "Online", "In a lobby", "Last seen 5m ago"… for a profile row. */
 export function presence(p) {
   if (!p) return { label: '', dot: 'bg-surface-3', online: false }
-  if (p.is_bot) return { label: 'Sample player', dot: 'bg-blue', online: true }
   const mins = Math.floor((Date.now() - Date.parse(p.updated_at)) / 60000)
   if (mins >= 3) {
     const ago = mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.floor(mins / 60)}h` : `${Math.floor(mins / 1440)}d`
@@ -40,7 +39,6 @@ export function OnlineProvider({ children }) {
   const [raw, setRaw] = useState(null)
   const [error, setError] = useState(null)
   const [searching, setSearching] = useState(false)
-  const [autoQueue, setAutoQueue] = useState(false)
   const [hiddenVoteRound, setHiddenVoteRound] = useState(null)
   const [optimistic, setOptimistic] = useState({}) // `${postId}:${kind}` → reacted?
   const [invitesSent, setInvitesSent] = useState(() => new Set()) // party invites sent this session
@@ -151,30 +149,18 @@ export function OnlineProvider({ children }) {
     return rows?.[0] ?? null
   }, [])
 
-  /** Sample users react to your new post a few seconds later, so the feed feels social while testing. */
-  const cheerFromBots = useCallback((postId, questTitle) => {
-    const bots = Object.values(latest.current.derived?.profilesById ?? {}).filter((p) => p.is_bot).sort(() => Math.random() - 0.5).slice(0, 2)
-    bots.forEach((b, i) => setTimeout(async () => {
-      const kind = i ? 'gg' : 'hype'
-      try {
-        await api.toggleReaction(postId, b.id, kind)
-        await api.notify(me, b.id, 'reaction', { kind, quest_title: questTitle, post_id: postId })
-      } catch { /* ignore */ }
-    }, 3000 + i * 2500 + Math.random() * 1500))
-  }, [me])
 
   const actions = useMemo(() => ({
     refresh,
     searchUsers: (q) => api.searchProfiles(q, me),
-    seedSampleUsers: () => run(api.seedSampleUsers),
+    listRecentUsers: () => api.listRecentUsers(),
     sendFriendRequest: (target) => run(() => api.sendFriendRequest(me, target)),
     acceptFriend: (id) => run(() => api.acceptFriendRequest(id)),
     removeFriendship: (id) => run(() => api.removeFriendship(id)),
 
-    /** Bots join instantly; real friends get a party invite in their notifications. */
+    /** Real friends get a party invite in their notifications. */
     invite: (userId) => run(async () => {
       const partyId = await ensureParty()
-      if (latest.current.derived?.profilesById[userId]?.is_bot) return api.addMember(partyId, userId)
       await api.notify(userId, me, 'party_invite', { party_id: partyId })
       setInvitesSent((s) => new Set(s).add(userId))
     }),
@@ -190,17 +176,6 @@ export function OnlineProvider({ children }) {
     leave: () => run(leaveCurrent),
     kick: (userId) => run(() => api.kickMember(latest.current.party.id, userId)),
     setReady: (isReady) => run(() => api.setReady(latest.current.party.id, me, isReady)),
-    setBots: (on) => run(async () => {
-      const pid = await ensureParty()
-      const p = latest.current.party
-      if (on) {
-        const count = Math.min(2, MAX_PARTY_SIZE - (p?.members.length ?? 1))
-        if (count <= 0) throw new Error('Party is full')
-        await api.addBots(pid, count)
-      } else {
-        await api.removeBots(pid, (p?.members ?? []).filter((m) => m.profile.is_bot).map((m) => m.user_id))
-      }
-    }),
 
     /** Leader: search, then pop a quest for the party to vote on. */
     startQueue: async () => {
@@ -208,17 +183,6 @@ export function OnlineProvider({ children }) {
       await new Promise((r) => setTimeout(r, SEARCH_MS))
       await run(() => api.startVote(latest.current.party.id))
       setSearching(false)
-    },
-    /** Solo: bring in simulated teammates, then queue once they're ready. */
-    findGroupSolo: async () => {
-      setSearching(true)
-      setAutoQueue(true)
-      const ok = await run(async () => {
-        const pid = await ensureParty()
-        await api.addBots(pid, 2)
-        return true
-      })
-      if (!ok) { setSearching(false); setAutoQueue(false) }
     },
     vote: (v) => run(() => api.castVote(latest.current.party.id, me, v)),
 
@@ -230,24 +194,22 @@ export function OnlineProvider({ children }) {
       let url = sampleName ? `sample:${sampleName}` : null
       if (file) {
         try { url = await api.uploadProof(quest.partyId ?? 'solo', me, file) } catch (e) {
-          toast(`Upload failed (${e.message}) — completed without the photo`, { tone: 'pink', icon: X })
+          toast(`Upload failed (${e.message}) \u2014 completed without the photo`, { tone: 'pink', icon: X })
         }
       }
       if (quest.partyId) {
         await api.submitGroupCompletion(quest.partyId, me, mode, url ?? `local:${file?.name ?? 'proof'}`)
-        // Tag human teammates when completing together.
         if (mode === 'together') {
-          const humans = (latest.current.party?.members ?? []).filter((m) => m.user_id !== me && !m.profile.is_bot)
-          await Promise.all(humans.map((m) => api.notify(m.user_id, me, 'group_tag', { quest_title: quest.title, tag: 'together' })))
+          const teammates = (latest.current.party?.members ?? []).filter((m) => m.user_id !== me)
+          await Promise.all(teammates.map((m) => api.notify(m.user_id, me, 'group_tag', { quest_title: quest.title, tag: 'together' })))
         }
       }
       const post = await publish(me, quest, { proofUrl: url, tag: mode, party: partySnapshot() })
       markPosted(quest.id)
-      if (post) cheerFromBots(post.id, quest.title)
       return url
     }),
 
-    /** Tap-to-toggle 🔥 / 👏 / 👀 on a feed post (optimistic, then synced). */
+    /** Tap-to-toggle reactions on a feed post (optimistic, then synced). */
     toggleReaction: async (post, kind) => {
       const key = `${post.id}:${kind}`
       setOptimistic((o) => ({ ...o, [key]: !post.mine[kind] }))
@@ -258,27 +220,8 @@ export function OnlineProvider({ children }) {
       await refresh()
       setOptimistic((o) => { const { [key]: _, ...rest } = o; return rest })
     },
-  }), [refresh, run, me, ensureParty, leaveCurrent, toast, publish, partySnapshot, markPosted, cheerFromBots])
+  }), [refresh, run, me, ensureParty, leaveCurrent, toast, publish, partySnapshot, markPosted])
 
-  /* ---------------- seed the sample feed once, so it's alive on first load ---------------- */
-
-  const seededFeed = useRef(false)
-  useEffect(() => {
-    if (!raw || seededFeed.current) return
-    seededFeed.current = true
-    const botIds = new Set(raw.profiles.filter((p) => p.is_bot).map((p) => p.id))
-    const seedFeed = raw.feed.some((p) => botIds.has(p.user_id)) ? Promise.resolve() : api.seedSampleFeed()
-    seedFeed.then(() => (raw.notifications.length ? null : api.seedSampleNotifications(me))).then(refresh).catch(() => {})
-  }, [raw, refresh, me])
-
-  /* ---------------- solo auto-queue once bots are ready ---------------- */
-
-  useEffect(() => {
-    if (!autoQueue || !party || party.status !== 'lobby' || party.leader_id !== me) return
-    if (party.members.length < 2 || !party.members.every((m) => m.user_id === me || m.is_ready)) return
-    setAutoQueue(false)
-    actions.startQueue()
-  }, [autoQueue, party, me, actions])
 
   /* ---------------- party → local quest sync (every device) ---------------- */
 
@@ -378,31 +321,6 @@ export function OnlineProvider({ children }) {
       schedule(`reset:${round}`, 4000, () => api.resetToLobby(party.id, me))
     }
 
-    // Bots: the leader's device plays for any bot in the party.
-    party.members.filter((m) => m.profile.is_bot).forEach((bot, i) => {
-      const fresh = () => latest.current.party
-      if (party.status === 'lobby' && !bot.is_ready) {
-        schedule(`ready:${bot.user_id}`, rand(700, 1600), () => fresh() && api.setReady(party.id, bot.user_id, true))
-      }
-      if (party.status === 'voting' && !party.votes?.[bot.user_id]) {
-        // The first bot sometimes asks for a reroll on the first pop, to show off voting.
-        const v = i === 0 && party.rerolls_used === 0 && Math.random() < 0.35 ? 'reroll' : 'accept'
-        schedule(`vote:${bot.user_id}:${round}`, rand(900, 2200), () => fresh()?.status === 'voting' && api.castVote(party.id, bot.user_id, v))
-      }
-      if (party.status === 'active_quest' && !bot.has_completed) {
-        schedule(`done:${bot.user_id}:${round}`, rand(5000, 9000), async () => {
-          const p = fresh()
-          const m = p?.members.find((x) => x.user_id === bot.user_id)
-          if (p?.status === 'active_quest' && m && !m.has_completed) {
-            await api.submitGroupCompletion(party.id, bot.user_id, 'separate', 'sample:bot-proof.jpg')
-            // Teammates post their completions too.
-            const q = p.current_quest
-            await publish(bot.user_id, { id: partyQuestId(p), title: q.title, type: 'group', category: q.category, acceptedAt: Date.parse(q.acceptedAt) },
-              { proofUrl: 'sample:bot-proof.jpg', tag: 'separate', party: partySnapshot() })
-          }
-        })
-      }
-    })
   }, [party, me, schedule, publish, partySnapshot])
 
   /* ---------------- profile sync: local stats → profiles row ---------------- */
@@ -449,7 +367,7 @@ export function OnlineProvider({ children }) {
     const friends = d?.friends ?? []
     const meRow = { id: me, username: user.profile.username, level: user.profile.level, xp: user.profile.xp, look: user.look, me: true }
     const leaderboard = [
-      ...friends.map((f) => ({ id: f.profile.id, username: f.profile.username, level: f.profile.level, xp: f.profile.xp, look: api.lookOf(f.profile), bot: f.profile.is_bot })),
+      ...friends.map((f) => ({ id: f.profile.id, username: f.profile.username, level: f.profile.level, xp: f.profile.xp, look: api.lookOf(f.profile) })),
       meRow,
     ].sort((a, b) => b.level - a.level || b.xp - a.xp)
     const enrichPost = (post) => {
@@ -485,7 +403,6 @@ export function OnlineProvider({ children }) {
       inParty: !!party && party.members.length > 1,
       partyLeader: party?.members.find((m) => m.user_id === party.leader_id) ?? null,
       myMember: party?.members.find((m) => m.user_id === me) ?? null,
-      hasBots: !!party?.members.some((m) => m.profile.is_bot),
       lobbies: d?.lobbies ?? [],
       leaderboard,
       feed,

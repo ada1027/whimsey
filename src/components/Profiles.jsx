@@ -82,7 +82,7 @@ function RelationAction({ profile }) {
     if (invitesSent.has(profile.id)) return <Pill tone="dark" icon={Send}>Invited</Pill>
     if (isLeader && (!party || party.status === 'lobby')) {
       return (
-        <button className="btn btn-blue h-10 px-3 text-sm" onClick={async () => { await invite(profile.id); toast(profile.is_bot ? `${profile.username} joined your party!` : `Party invite sent to ${profile.username}`, { tone: 'neon', icon: Send }) }}>
+        <button className="btn btn-blue h-10 px-3 text-sm" onClick={async () => { await invite(profile.id); toast(`Party invite sent to ${profile.username}`, { tone: 'neon', icon: Send }) }}>
           <Plus size={16} strokeWidth={3.5} /> Invite to party
         </button>
       )
@@ -95,7 +95,7 @@ function RelationAction({ profile }) {
     return <button className="btn btn-neon h-10 px-3 text-sm" onClick={() => acceptFriend(req.id)}><Check size={16} strokeWidth={3.5} /> Accept request</button>
   }
   return (
-    <button className="btn btn-pink h-10 px-3 text-sm" onClick={async () => { await sendFriendRequest(profile); toast(profile.is_bot ? `${profile.username} accepted — you're friends!` : `Friend request sent to ${profile.username}`, { tone: 'pink', icon: UserPlus }) }}>
+    <button className="btn btn-pink h-10 px-3 text-sm" onClick={async () => { await sendFriendRequest(profile); toast(`Friend request sent to ${profile.username}`, { tone: 'pink', icon: UserPlus }) }}>
       <UserPlus size={16} strokeWidth={3} /> Add friend
     </button>
   )
@@ -133,7 +133,6 @@ export function UserProfileModal() {
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-1.5">
                 <Pill tone="gold">LV {level}</Pill>
-                {profile.is_bot && <Pill tone="blue">Sample player</Pill>}
               </p>
               <p className="mt-1 font-display text-lg leading-tight text-white [text-shadow:0_2px_0_#05020f]">
                 {api.companionNameOf(profile)} the {STAGES[stage].name}

@@ -1,8 +1,7 @@
-import { Cloud, HardDrive, Loader2, Play, Sparkles, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Cloud, HardDrive, Loader2, Play } from 'lucide-react'
+import { useState } from 'react'
 import { useSession } from '../context/SessionContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
-import * as api from '../lib/api.js'
 import Character from './Character.jsx'
 
 const NAME_RE = /^[\p{L}\p{N} _.-]{2,20}$/u
@@ -14,31 +13,15 @@ export default function LoginScreen() {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [recent, setRecent] = useState([])
-  const [seedMsg, setSeedMsg] = useState('')
-
-  useEffect(() => {
-    api.listRecentHumans().then(setRecent).catch((e) => setError(friendly(e)))
-  }, [])
 
   const go = async (username) => {
     const n = username.trim()
-    if (!NAME_RE.test(n)) return setError('Use 2–20 letters, numbers, spaces, _ . or -')
+    if (!NAME_RE.test(n)) return setError('Use 2\u201320 letters, numbers, spaces, _ . or -')
     setBusy(true); setError('')
     try {
       await login(n, profile)
     } catch (e) {
       setError(friendly(e)); setBusy(false)
-    }
-  }
-
-  const seed = async () => {
-    setSeedMsg('Seeding…')
-    try {
-      const added = await api.seedSampleUsers()
-      setSeedMsg(added ? `Added ${added} sample users — find them with Add Friend.` : 'Sample users are already there.')
-    } catch (e) {
-      setSeedMsg(''); setError(friendly(e))
     }
   }
 
@@ -55,7 +38,7 @@ export default function LoginScreen() {
 
       <form onSubmit={(e) => { e.preventDefault(); go(name) }} className="card p-4 text-ink" role="dialog" aria-labelledby="login-title">
         <h2 id="login-title" className="font-display text-2xl uppercase">Enter adventurer name</h2>
-        <p className="mb-3 text-sm font-bold text-muted">Pick your existing name to log in, or a new one to create a profile.</p>
+        <p className="mb-3 text-sm font-bold text-muted">Pick a unique name to create your profile.</p>
         <input
           autoFocus
           value={name}
@@ -69,34 +52,13 @@ export default function LoginScreen() {
         <button type="submit" disabled={busy || !name.trim()} className="btn btn-gold mt-3 h-14 w-full text-2xl">
           {busy ? <Loader2 className="animate-spin" size={24} /> : <Play size={24} fill="currentColor" />} Play
         </button>
-
-        {recent.length > 0 && (
-          <>
-            <p className="mb-1.5 mt-4 font-display text-sm uppercase tracking-widest text-muted">Or continue as</p>
-            <div className="flex flex-wrap gap-2">
-              {recent.map((p) => (
-                <button key={p.id} type="button" disabled={busy} onClick={() => go(p.username)}
-                  className="pill rounded-xl bg-surface-2 py-1 pl-1 pr-2.5 text-sm normal-case tracking-normal text-ink">
-                  <span className="stage size-6 overflow-hidden rounded-md border-2 border-outline">
-                    <Character look={api.lookOf(p)} crop="head" className="size-full" />
-                  </span>
-                  {p.username} <span className="text-muted">LV {p.level}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
       </form>
 
-      <div className="mt-4 space-y-2 text-center">
-        <button type="button" onClick={seed} className="btn btn-blue h-11 px-4 text-sm">
-          <Users size={16} strokeWidth={3} /> Seed 8 sample users
-        </button>
-        {seedMsg && <p className="text-xs font-bold text-white/90"><Sparkles size={12} className="inline" /> {seedMsg}</p>}
+      <div className="mt-4 text-center">
         <p className="flex items-center justify-center gap-1.5 text-xs font-bold text-white/75">
           {mode === 'supabase'
             ? <><Cloud size={14} /> Live sync via Supabase</>
-            : <><HardDrive size={14} /> Local mode — add Supabase keys to sync across devices</>}
+            : <><HardDrive size={14} /> Local mode \u2014 add Supabase keys to sync across devices</>}
         </p>
       </div>
     </div>

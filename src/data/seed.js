@@ -32,23 +32,23 @@ const quest = (id, title, description, category, difficulty) => ({
   limit: DIFFICULTY[difficulty].limit,
 })
 
-/** The pool daily quests are drawn from. */
+/** The pool daily quests are drawn from (classroom-friendly, low-effort). */
 export const QUEST_CATALOG = [
-  quest('q1', 'Hydration Potion', 'Drink a full glass of water.', 'body', 'easy'),
-  quest('q2', 'Stretch Ritual', 'Stretch for 5 minutes — neck, back and legs.', 'body', 'easy'),
-  quest('q3', 'Dragon Walk', 'Take a 10-minute walk outside.', 'body', 'medium'),
-  quest('q4', 'Scroll of Knowledge', 'Read 10 pages of any book.', 'mind', 'medium'),
+  quest('q1', 'Hydration Potion', 'Drink a full glass of water and snap a pic.', 'body', 'easy'),
+  quest('q2', 'Stretch Ritual', 'Do a quick 2-minute stretch at your seat.', 'body', 'easy'),
   quest('q5', 'Doodle Spell', 'Sketch something you can see right now.', 'craft', 'easy'),
-  quest('q6', 'Tidy the Lair', 'Clear and wipe down your desk.', 'life', 'medium'),
-  quest('q7', 'Calm Mind', 'Do a 3-minute breathing exercise.', 'mind', 'easy'),
-  quest('q8', 'Send a Raven', "Message a friend you haven't talked to in a while.", 'social', 'easy'),
-  quest('q9', 'Morning Sunbeam', 'Step outside and soak up 5 minutes of daylight.', 'life', 'easy'),
-  quest('q10', 'Kitchen Alchemist', 'Cook a meal from scratch.', 'craft', 'hard'),
-  quest('q11', 'Gauntlet of Steps', 'Walk 5,000 steps.', 'body', 'hard'),
-  quest('q12', 'Plant Whisperer', 'Water your plants or tidy a green space.', 'life', 'easy'),
-  quest('q13', "Bard's Practice", 'Play an instrument or sing for 10 minutes.', 'craft', 'medium'),
-  quest('q14', 'Digital Detox', 'Spend 30 minutes away from all screens.', 'mind', 'hard'),
-  quest('q15', 'Party Up', 'Do any quest together with a friend.', 'social', 'medium'),
+  quest('q7', 'Calm Mind', 'Close your eyes and take 10 deep breaths.', 'mind', 'easy'),
+  quest('q8', 'Send a Raven', 'Message someone in this room on the app.', 'social', 'easy'),
+  quest('q16', 'Desk Alchemist', 'Rearrange 3 things on your desk and snap a pic.', 'life', 'easy'),
+  quest('q17', 'Compliment Scroll', 'Give a genuine compliment to someone nearby.', 'social', 'easy'),
+  quest('q18', 'Secret Smile', 'Make eye contact with someone and smile. Photo of your smile.', 'social', 'easy'),
+  quest('q19', 'Thumb Wrestle', 'Challenge someone next to you to a thumb wrestle. Photo of the showdown.', 'body', 'easy'),
+  quest('q20', 'Lore Check', 'Write down one fun fact about yourself on paper and snap it.', 'mind', 'easy'),
+  quest('q21', 'Snack Potion', 'Find a snack or drink and take a photo of your feast.', 'life', 'medium'),
+  quest('q22', 'Notebook Rune', 'Draw a tiny doodle in the corner of your notebook. Snap it.', 'craft', 'easy'),
+  quest('q23', 'High-Five Quest', 'High-five 3 different people and snap one of them.', 'social', 'medium'),
+  quest('q24', 'Color Scout', 'Find and photograph 3 things that are the same color.', 'life', 'medium'),
+  quest('q25', 'Pose of Power', 'Strike your best hero pose and have someone snap it.', 'body', 'medium'),
 ]
 export const CATALOG_BY_ID = Object.fromEntries(QUEST_CATALOG.map((q) => [q.id, q]))
 
@@ -57,15 +57,14 @@ export const DAILY_COUNT = 3
 /** Local calendar day, e.g. "2026-11-20". */
 export const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA')
 
-/** Today's 3 dailies: one Easy, one Medium, one Epic, the same for everyone on a given day. */
+/** Today's 3 dailies: 3 random quests from the catalog, the same for everyone on a given day. */
 export function pickDailies(date) {
   let h = 2166136261
   for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
   const next = () => (h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) / 2 ** 32
-  return ['easy', 'medium', 'hard'].map((d) => {
-    const pool = QUEST_CATALOG.filter((q) => q.difficulty === d)
-    return pool[Math.floor(next() * pool.length)].id
-  })
+  // Shuffle the full catalog deterministically and pick the first 3
+  const shuffled = [...QUEST_CATALOG].sort(() => next() - 0.5)
+  return shuffled.slice(0, DAILY_COUNT).map((q) => q.id)
 }
 
 /* ---------- Random rolls (Home › PLAY) ---------- */
@@ -78,24 +77,24 @@ const roll = (id, title, description, category, limit) => ({
   id, title, description, category, limit, difficulty: 'easy', xp: ROLL_XP, penalty: ROLL_PENALTY, type: 'random',
 })
 
-/** Spontaneous, whimsical micro-quests — a separate pool from the dailies. */
+/** Spontaneous, whimsical micro-quests — a separate pool from the dailies (all doable in class). */
 export const RANDOM_QUESTS = [
-  roll('r1', 'Yellow Hunt', 'Find something yellow outside and snap it.', 'life', 15),
-  roll('r2', 'Squat Surprise', 'Do 15 squats right now.', 'body', 5),
+  roll('r2', 'Squat Surprise', 'Do 10 squats right where you are.', 'body', 5),
   roll('r3', 'Mood Doodle', 'Draw a 30-second doodle of your mood.', 'craft', 5),
-  roll('r4', 'Kindness Bomb', 'Compliment a friend or a stranger.', 'social', 10),
-  roll('r5', 'Sky Check', 'Take a photo of the sky right now.', 'life', 5),
-  roll('r6', 'Flamingo Mode', 'Balance on one foot for 60 seconds.', 'body', 5),
-  roll('r7', 'Hotel Bed', 'Make your bed like a fancy hotel.', 'life', 10),
-  roll('r8', 'Lunch Haiku', 'Write a 3-line poem about your last meal.', 'craft', 10),
-  roll('r9', 'Meme Delivery', 'Send a meme to someone who needs a laugh.', 'social', 5),
-  roll('r10', 'Tiny Tower', 'Build a tower out of things on your desk.', 'craft', 10),
-  roll('r11', 'Cloud Safari', 'Find a cloud shaped like an animal.', 'mind', 15),
-  roll('r12', 'Dance Break', 'Do a 1-minute dance break — no one is watching.', 'body', 5),
-  roll('r13', 'Gratitude Blast', 'Say 5 things you are grateful for out loud.', 'mind', 5),
-  roll('r14', 'Rainbow Shelf', 'Rearrange one shelf or drawer by color.', 'life', 15),
-  roll('r15', 'Pinky Up', 'Drink a glass of water from your fanciest cup, pinky up.', 'body', 5),
-  roll('r16', 'Plant Pal', 'Say hi to a plant and snap a portrait of it.', 'life', 10),
+  roll('r4', 'Kindness Bomb', 'Compliment someone in the room.', 'social', 5),
+  roll('r6', 'Flamingo Mode', 'Balance on one foot for 30 seconds. Photo proof!', 'body', 5),
+  roll('r8', 'Lunch Haiku', 'Write a 3-line poem about anything. Snap the paper.', 'craft', 5),
+  roll('r9', 'Meme Delivery', 'Send a meme to someone in the room via the app.', 'social', 5),
+  roll('r10', 'Tiny Tower', 'Build a tower out of things on your desk. Photo it!', 'craft', 10),
+  roll('r12', 'Dance Break', 'Do a 10-second dance in your seat.', 'body', 5),
+  roll('r13', 'Gratitude Blast', 'Write down 3 things you are grateful for. Snap it.', 'mind', 5),
+  roll('r15', 'Pinky Up', 'Drink water with your pinky up. Photo proof!', 'body', 5),
+  roll('r17', 'Snap Something Red', 'Find and photograph something red near you.', 'life', 5),
+  roll('r18', 'Snap Something Round', 'Find and photograph something perfectly round.', 'life', 5),
+  roll('r19', 'Paper Airplane', 'Fold a paper airplane and snap it. Bonus: fly it!', 'craft', 5),
+  roll('r20', 'Finger Guns', 'Point finger guns at someone. Photo of the standoff.', 'social', 5),
+  roll('r21', 'Desk Flip', 'Reorganize one thing on your desk. Before & after photo.', 'life', 5),
+  roll('r22', 'Stare Contest', 'Have a 15-second staring contest with someone. No blinking!', 'social', 5),
 ]
 export const RANDOM_BY_ID = Object.fromEntries(RANDOM_QUESTS.map((q) => [q.id, q]))
 
@@ -109,17 +108,6 @@ export const REACTIONS = [
   { id: 'sus', emoji: '👀', label: 'Sus?' },
 ]
 
-/** Posts seeded from the sample users so the feed looks alive on first load. `ago` is minutes. */
-export const SAMPLE_FEED = [
-  { ref: 'sample-1', user: 'Pixel', title: 'Dragon Walk', type: 'daily', category: 'body', proof: 'sample:🌳', duration: 18 * 60 + 31, ago: 4,
-    reactions: { hype: ['Moonbeam', 'Bolt'], gg: ['Nova'] } },
-  { ref: 'sample-2', user: 'Moonbeam', title: 'Mood Doodle', type: 'random', category: 'craft', proof: 'sample:🎨', duration: 2 * 60 + 5, ago: 27,
-    reactions: { gg: ['Pixel', 'Taco', 'Sprout'] } },
-  { ref: 'sample-3', user: 'Bolt', title: 'Group Stretch Break', type: 'group', category: 'body', proof: 'sample:🧘', duration: 6 * 60 + 12, ago: 64,
-    tag: 'together', party: ['Bolt', 'Pixel', 'Sprout'], reactions: { hype: ['Juniper'], gg: ['Moonbeam', 'Nova'] } },
-  { ref: 'sample-4', user: 'Nova', title: 'Yellow Hunt', type: 'random', category: 'life', proof: 'sample:🌻', duration: 9 * 60 + 48, ago: 190,
-    reactions: { hype: ['Pixel'], sus: ['Inky'] } },
-]
 
 /* ---------- Avatar locker ---------- */
 
@@ -186,31 +174,18 @@ export const MAX_PARTY_SIZE = 4 // including you
 export const PARTY_BONUS = 0.5 // +50% XP on group quests
 export const MAX_REROLLS = 3 // per group-queue round
 
-/** Shared activities a group queue can pop. */
+/** Shared activities a group queue can pop (all doable together in one room). */
 export const GROUP_QUESTS = [
-  // limit = timer in minutes once the party accepts
-  { key: 'stretch', title: 'Group Stretch Break', description: 'Everyone stretches for 5 minutes at the same time.', category: 'body', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
-  { key: 'sketch', title: 'Coffee & Sketch Together', description: 'Grab a drink and sketch the same object, then share.', category: 'craft', difficulty: 'medium', minutes: 15, limit: DIFFICULTY.medium.limit },
-  { key: 'walk', title: 'Squad Walk', description: 'Each take a 15-minute walk and snap one cool thing you see.', category: 'body', difficulty: 'medium', minutes: 15, limit: DIFFICULTY.medium.limit },
-  { key: 'gratitude', title: 'Gratitude Round', description: 'Each share one thing you are grateful for today.', category: 'social', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
-  { key: 'tidy', title: 'Speed Tidy Challenge', description: 'Race to tidy one room in 10 minutes.', category: 'life', difficulty: 'easy', minutes: 10, limit: DIFFICULTY.easy.limit },
-  { key: 'water', title: 'Hydration Toast', description: 'Everyone drinks a full glass of water — cheers on camera!', category: 'body', difficulty: 'easy', minutes: 2, limit: DIFFICULTY.easy.limit },
+  { key: 'stretch', title: 'Group Stretch Break', description: 'Everyone stretches for 2 minutes together.', category: 'body', difficulty: 'easy', minutes: 2, limit: DIFFICULTY.easy.limit },
+  { key: 'gratitude', title: 'Gratitude Round', description: 'Each share one thing you are grateful for today. Snap the group!', category: 'social', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'water', title: 'Hydration Toast', description: 'Everyone drinks water at the same time \u2014 cheers on camera!', category: 'body', difficulty: 'easy', minutes: 2, limit: DIFFICULTY.easy.limit },
+  { key: 'selfie', title: 'Group Selfie Quest', description: 'Take the best group selfie you can. Strike a pose!', category: 'social', difficulty: 'easy', minutes: 3, limit: DIFFICULTY.easy.limit },
+  { key: 'rps', title: 'Rock Paper Scissors Rumble', description: 'Play rock-paper-scissors tournament. Photo of the winner!', category: 'body', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'tower', title: 'Tower of Power', description: 'Combine desk items to build the tallest tower together. Photo it!', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'sketch', title: 'Sketch Battle', description: 'Everyone draws the same object in 60 seconds. Photo all drawings!', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'handshake', title: 'Secret Handshake', description: 'Invent a unique group handshake. Record a video of it!', category: 'social', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
 ]
 
-/** "Seed 8 sample users": searchable bot profiles that auto-accept friend requests. */
-export const SAMPLE_USERS = [
-  { username: 'Pixel', level: 7, xp: 120, coins: 210, streak: 12, look: { colorway: 'mint', accessory: 'headphones' }, companion: 'Bloop' },
-  { username: 'Moonbeam', level: 5, xp: 80, coins: 150, streak: 6, look: { colorway: 'grape', accessory: 'wizard' }, companion: 'Nimbus' },
-  { username: 'Bolt', level: 4, xp: 60, coins: 95, streak: 3, look: { colorway: 'classic', accessory: 'gradscarf', outfit: 'jersey' }, companion: 'Zapper' },
-  { username: 'Inky', level: 2, xp: 40, coins: 30, streak: 1, look: { colorway: 'sakura', accessory: 'glasses' }, companion: 'Mochi' },
-  { username: 'Sprout', level: 3, xp: 10, coins: 55, streak: 4, look: { colorway: 'mint', accessory: 'sprout' }, companion: 'Pip' },
-  { username: 'Nova', level: 6, xp: 150, coins: 180, streak: 9, look: { colorway: 'storm', accessory: 'crown', outfit: 'hoodie' }, companion: 'Blaze' },
-  { username: 'Juniper', level: 4, xp: 20, coins: 70, streak: 2, look: { colorway: 'sky', accessory: 'rainhat', outfit: 'none' }, companion: 'Puff' },
-  { username: 'Taco', level: 5, xp: 30, coins: 120, streak: 5, look: { colorway: 'sunset', accessory: 'umbrella', outfit: 'none' }, companion: 'Nacho' },
-]
-
-/** Names for extra simulated teammates when the sample bots are busy. */
-export const BOT_NAMES = ['Biscuit', 'Comet', 'Pebble', 'Ziggy', 'Maple', 'Rook', 'Waffle', 'Echo']
 
 export const DEFAULT_PROFILE = {
   username: 'Adventurer',
