@@ -38,7 +38,7 @@ export const QUEST_CATALOG = [
   quest('q2', 'Stretch Ritual', 'Do a quick 2-minute stretch at your seat.', 'body', 'easy'),
   quest('q5', 'Doodle Spell', 'Sketch something you can see right now.', 'craft', 'easy'),
   quest('q7', 'Calm Mind', 'Close your eyes and take 10 deep breaths.', 'mind', 'easy'),
-  quest('q8', 'Send a Raven', 'Message someone in this room on the app.', 'social', 'easy'),
+  quest('q8', 'Send a Raven', 'Drop a kind message or hype-up to a friend on any app. Screenshot the vibe!', 'social', 'easy'),
   quest('q16', 'Desk Alchemist', 'Rearrange 3 things on your desk and snap a pic.', 'life', 'easy'),
   quest('q17', 'Compliment Scroll', 'Give a genuine compliment to someone nearby.', 'social', 'easy'),
   quest('q18', 'Secret Smile', 'Make eye contact with someone and smile. Photo of your smile.', 'social', 'easy'),
@@ -47,7 +47,7 @@ export const QUEST_CATALOG = [
   quest('q21', 'Snack Potion', 'Find a snack or drink and take a photo of your feast.', 'life', 'medium'),
   quest('q22', 'Notebook Rune', 'Draw a tiny doodle in the corner of your notebook. Snap it.', 'craft', 'easy'),
   quest('q23', 'High-Five Quest', 'High-five 3 different people and snap one of them.', 'social', 'medium'),
-  quest('q24', 'Color Scout', 'Find and photograph 3 things that are the same color.', 'life', 'medium'),
+  quest('q24', 'Blue Hunt', 'Find and photograph 3 blue things near you.', 'life', 'medium'),
   quest('q25', 'Pose of Power', 'Strike your best hero pose and have someone snap it.', 'body', 'medium'),
 ]
 export const CATALOG_BY_ID = Object.fromEntries(QUEST_CATALOG.map((q) => [q.id, q]))
@@ -84,7 +84,7 @@ export const RANDOM_QUESTS = [
   roll('r4', 'Kindness Bomb', 'Compliment someone in the room.', 'social', 5),
   roll('r6', 'Flamingo Mode', 'Balance on one foot for 30 seconds. Photo proof!', 'body', 5),
   roll('r8', 'Lunch Haiku', 'Write a 3-line poem about anything. Snap the paper.', 'craft', 5),
-  roll('r9', 'Meme Delivery', 'Send a meme to someone in the room via the app.', 'social', 5),
+  roll('r9', 'Meme Delivery', 'Send a meme to someone in the room via text or DM. Screenshot it!', 'social', 5),
   roll('r10', 'Tiny Tower', 'Build a tower out of things on your desk. Photo it!', 'craft', 10),
   roll('r12', 'Dance Break', 'Do a 10-second dance in your seat.', 'body', 5),
   roll('r13', 'Gratitude Blast', 'Write down 3 things you are grateful for. Snap it.', 'mind', 5),
@@ -176,7 +176,7 @@ export const MAX_REROLLS = 3 // per group-queue round
 
 /** Shared activities a group queue can pop (all doable together in one room). */
 export const GROUP_QUESTS = [
-  { key: 'stretch', title: 'Group Stretch Break', description: 'Everyone stretches for 2 minutes together.', category: 'body', difficulty: 'easy', minutes: 2, limit: DIFFICULTY.easy.limit },
+  { key: 'stretch', title: 'Group Stretch Break', description: 'Everyone stretches for 30 seconds together. Go!', category: 'body', difficulty: 'easy', minutes: 1, limit: DIFFICULTY.easy.limit },
   { key: 'gratitude', title: 'Gratitude Round', description: 'Each share one thing you are grateful for today. Snap the group!', category: 'social', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
   { key: 'water', title: 'Hydration Toast', description: 'Everyone drinks water at the same time \u2014 cheers on camera!', category: 'body', difficulty: 'easy', minutes: 2, limit: DIFFICULTY.easy.limit },
   { key: 'selfie', title: 'Group Selfie Quest', description: 'Take the best group selfie you can. Strike a pose!', category: 'social', difficulty: 'easy', minutes: 3, limit: DIFFICULTY.easy.limit },
@@ -184,6 +184,9 @@ export const GROUP_QUESTS = [
   { key: 'tower', title: 'Tower of Power', description: 'Combine desk items to build the tallest tower together. Photo it!', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
   { key: 'sketch', title: 'Sketch Battle', description: 'Everyone draws the same object in 60 seconds. Photo all drawings!', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
   { key: 'handshake', title: 'Secret Handshake', description: 'Invent a unique group handshake. Record a video of it!', category: 'social', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'relay', title: 'Relay Masterpiece', description: 'One person starts a drawing, pass it every 15 seconds. Photo the final art!', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'drawguess', title: 'Draw & Guess', description: 'One person draws a secret word, others guess. First correct guess wins! Photo the drawing.', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
+  { key: 'blindsketch', title: 'Blind Sketch Duel', description: 'Everyone closes their eyes and draws the same thing. Best (worst?) drawing wins! Photo them all.', category: 'craft', difficulty: 'easy', minutes: 5, limit: DIFFICULTY.easy.limit },
 ]
 
 
